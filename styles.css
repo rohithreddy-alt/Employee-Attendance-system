@@ -1,3 +1,4 @@
+.filters input[type=date]{flex:0 1 175px;min-width:155px}.attendance-note{margin:-3px 0 10px}
 :root{--bg:#f5f7fb;--card:#fff;--tx:#0f1a33;--mut:#66748f;--bd:#e4e9f2;--pri:#3157d5;--ok:#1f9d55;--warn:#d98200;--bad:#d64545;--info:#3b82f6;--sh:0 1px 2px rgba(15,26,51,.05),0 4px 14px rgba(15,26,51,.04);--r:14px}
 [data-theme=dark]{--bg:#0b1020;--card:#141b30;--tx:#e8ecf8;--mut:#8f9cbd;--bd:#232c49;--pri:#6f8cff;--sh:none}
 *{box-sizing:border-box}body{margin:0;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);display:flex;min-height:100vh}
@@ -41,8 +42,10 @@ body.auth-mode{display:grid;place-items:center;min-height:100vh;padding:28px;bac
 .auth-note{font-size:11px;color:var(--mut);text-align:center;margin:16px 0 0}
 .employee-welcome{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 .employee-welcome h2{font-size:20px;margin:0 0 5px}.employee-avatar{width:52px;height:52px;font-size:17px}
+.punch-card{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}.punch-card h2{margin-bottom:4px}.punch-actions{display:flex;gap:9px}.punch-actions .btn{min-width:112px}.btn:disabled{opacity:.48;cursor:not-allowed}
 .employee-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.employee-grid{grid-template-columns:2fr 1fr}
 .employee-link{display:inline-block;text-decoration:none;margin-top:10px}
 .leave-form-card{margin-bottom:16px}.employee-leave-form{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:12px}
 .employee-leave-form label{display:grid;gap:7px}.employee-leave-form .btn{height:39px}
 @media(max-width:650px){body.auth-mode{padding:16px}.auth-card{padding:24px}.demo-actions{flex-direction:column}.employee-kpis{grid-template-columns:1fr}.employee-grid{grid-template-columns:1fr}.employee-leave-form{grid-template-columns:1fr}.employee-welcome{gap:12px}}
+@media(max-width:650px){.punch-card{align-items:flex-start;flex-direction:column}.punch-actions{width:100%}.punch-actions .btn{flex:1}}

@@ -2,6 +2,10 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const COL={Present:"#1f9d55",Late:"#d98200",Absent:"#d64545",Leave:"#3b82f6"};
 const LEAVE_STORAGE_KEY="attendflow-leave-requests";
+const ATTENDANCE_STORAGE_KEY="attendflow-attendance-records";
+try{const savedAttendance=JSON.parse(localStorage.getItem(ATTENDANCE_STORAGE_KEY)||"[]");if(Array.isArray(savedAttendance))savedAttendance.forEach(saved=>{const index=ATTENDANCE_RECORDS.findIndex(record=>record.date===saved.date&&record.id===saved.id);if(index>=0)ATTENDANCE_RECORDS[index]={...ATTENDANCE_RECORDS[index],...saved};else ATTENDANCE_RECORDS.push(saved)})}catch(e){}
+const todayAttendance=employee=>ATTENDANCE_RECORDS.find(record=>record.date===TODAY_KEY&&record.id===employee.id);
+function saveAttendance(){try{localStorage.setItem(ATTENDANCE_STORAGE_KEY,JSON.stringify(ATTENDANCE_RECORDS.filter(record=>record.date===TODAY_KEY)))}catch(e){}}
 const initialLeaves=LEAVES.map((l,i)=>({id:`seed-${i}`,name:l[0],type:l[1],dates:l[2],status:l[3],createdAt:0}));
 let sharedLeaves=initialLeaves;
 try{const saved=JSON.parse(localStorage.getItem(LEAVE_STORAGE_KEY)||"null");if(Array.isArray(saved))sharedLeaves=[...initialLeaves,...saved.filter(l=>!initialLeaves.some(s=>s.id===l.id))]}catch(e){}
@@ -35,14 +39,15 @@ function overview(){
 
 /* Attendance table */
 let page=0;const PER=8;
-const filtered=()=>{const q=$("#q").value.toLowerCase(),s=$("#fs").value,d=$("#fd").value;return EMPLOYEES.filter(e=>(!s||e.status===s)&&(!d||e.dept===d)&&(e.id+e.name+e.dept).toLowerCase().includes(q))};
+const filtered=()=>{const q=$("#q").value.toLowerCase(),s=$("#fs").value,d=$("#fd").value,date=$("#attendanceDate").value;return ATTENDANCE_RECORDS.filter(e=>(!date||e.date===date)&&(!s||e.status===s)&&(!d||e.dept===d)&&(e.id+e.name+e.dept).toLowerCase().includes(q))};
 function table(){
   const list=filtered(),pages=Math.max(1,Math.ceil(list.length/PER));page=Math.min(page,pages-1);
-  $("#tb").innerHTML=list.slice(page*PER,page*PER+PER).map(e=>`<tr><td><div class="who"><span class="av">${ini(e.name)}</span><div><b>${e.name}</b><div class="muted">${e.id}</div></div></div></td><td>${e.dept}</td><td>${e.in||"—"}</td><td>${e.out||"—"}</td><td>${hrs(e)}</td><td>${e.method}</td><td><span class="pill ${e.status}">${e.status}</span></td></tr>`).join("")||`<tr><td colspan="7" class="muted">No matching records</td></tr>`;
+  $("#tb").innerHTML=list.slice(page*PER,page*PER+PER).map(e=>`<tr><td>${new Date(`${e.date}T00:00:00`).toLocaleDateString()}</td><td><div class="who"><span class="av">${ini(e.name)}</span><div><b>${e.name}</b><div class="muted">${e.id}</div></div></div></td><td>${e.dept}</td><td>${e.in||"—"}</td><td>${e.out||"—"}</td><td>${hrs(e)}</td><td>${e.method}</td><td><span class="pill ${e.status}">${e.status}</span></td></tr>`).join("")||`<tr><td colspan="8" class="muted">No matching records</td></tr>`;
   $("#count").textContent=`${list.length} records · page ${page+1} of ${pages}`;
   $("#prev").disabled=page===0;$("#next").disabled=page>=pages-1;
 }
-["#q","#fs","#fd"].forEach(s=>$(s).addEventListener("input",()=>{page=0;table()}));
+["#q","#fs","#fd","#attendanceDate"].forEach(s=>$(s).addEventListener("input",()=>{page=0;table()}));
+window.addEventListener("storage",event=>{if(event.key===ATTENDANCE_STORAGE_KEY){try{const saved=JSON.parse(event.newValue||"[]");if(Array.isArray(saved))saved.forEach(record=>{const index=ATTENDANCE_RECORDS.findIndex(item=>item.date===record.date&&item.id===record.id);if(index>=0)ATTENDANCE_RECORDS[index]={...ATTENDANCE_RECORDS[index],...record};else ATTENDANCE_RECORDS.push(record)})}catch(e){}table();overview();renderEmployee()}});
 $("#prev").onclick=()=>{page--;table()};$("#next").onclick=()=>{page++;table()};
 
 /* Employees & leaves */
@@ -73,20 +78,44 @@ function route(){const allowed=currentRole==="employee"?["employeeHome","myLeave
 addEventListener("hashchange",route);$("#menu").onclick=()=>$("#sidebar").classList.toggle("open");
 $("#theme").onclick=()=>{const d=document.documentElement,n=d.dataset.theme==="dark"?"light":"dark";d.dataset.theme=n;try{localStorage.setItem("af-theme",n)}catch(e){}};
 try{const t=localStorage.getItem("af-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
-$("#export").onclick=()=>{const rows=[["ID","Name","Department","Check-in","Check-out","Method","Status"],...filtered().map(e=>[e.id,e.name,e.dept,e.in,e.out,e.method,e.status])];
+$("#export").onclick=()=>{const rows=[["Date","ID","Name","Department","Check-in","Check-out","Method","Status"],...filtered().map(e=>[e.date,e.id,e.name,e.dept,e.in,e.out,e.method,e.status])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="attendance.csv";a.click();toast("CSV exported")};
 
 function renderEmployee(){
   const e=currentEmployee;if(!e)return;
+  const todayRecord=todayAttendance(e);if(todayRecord){e.status=todayRecord.status;e.in=todayRecord.in;e.out=todayRecord.out;e.method=todayRecord.method}
   $("#employeeGreeting").textContent=`Hello, ${e.name.split(" ")[0]}`;
   $("#employeeDepartment").textContent=`${e.dept} · ${e.id} · ${e.email}`;
   $("#employeeAvatar").textContent=ini(e.name);
   const hours=hrs(e);
   $("#employeeKpis").innerHTML=[["Today’s status",e.status], ["Check-in",e.in||"Not recorded"], ["Hours today",hours]].map(k=>`<div class="card kpi"><span>${k[0]}</span><b>${k[1]}</b></div>`).join("");
-  $("#myAttendance").innerHTML=`<tr><td>${new Date().toLocaleDateString()}</td><td>${e.in||"—"}</td><td>${e.out||"—"}</td><td>${hours}</td><td><span class="pill ${e.status}">${e.status}</span></td></tr>`;
+  $("#checkInButton").disabled=Boolean(todayRecord?.in);
+  $("#checkOutButton").disabled=!todayRecord?.in||Boolean(todayRecord?.out);
+  $("#punchMessage").textContent=todayRecord?.out?`Attendance complete: ${todayRecord.in}–${todayRecord.out}.`:todayRecord?.in?`Checked in at ${todayRecord.in}. Remember to check out when you finish.`:"Record your attendance for today.";
+  const history=ATTENDANCE_RECORDS.filter(record=>record.id===e.id).sort((a,b)=>b.date.localeCompare(a.date));
+  $("#myAttendance").innerHTML=history.map(record=>`<tr><td>${new Date(`${record.date}T00:00:00`).toLocaleDateString()}</td><td>${record.in||"—"}</td><td>${record.out||"—"}</td><td>${hrs(record)}</td><td><span class="pill ${record.status}">${record.status}</span></td></tr>`).join("")||`<tr><td colspan="5" class="muted">No attendance records yet.</td></tr>`;
   const requests=sharedLeaves.filter(l=>l.name===e.name);
   $("#myLeaveRows").innerHTML=requests.map(l=>`<tr><td>${l.type}</td><td>${l.dates}</td><td><span class="pill ${l.status}">${l.status}</span></td></tr>`).join("")||`<tr><td colspan="3" class="muted">No leave requests yet.</td></tr>`;
 }
+
+function recordPunch(kind){
+  if(currentRole!=="employee"||!currentEmployee)return;
+  let record=todayAttendance(currentEmployee);
+  if(kind==="in"){
+    if(record?.in){toast("You have already checked in today");return}
+    const now=new Date(),time=`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`,status=time>"09:00"?"Late":"Present";
+    if(record){record.in=time;record.status=status;record.method="Web"}
+    else{record={date:TODAY_KEY,id:currentEmployee.id,name:currentEmployee.name,dept:currentEmployee.dept,in:time,out:"",method:"Web",status};ATTENDANCE_RECORDS.push(record)}
+    toast(`Checked in at ${time}`);
+  }else{
+    if(!record?.in){toast("Check in before checking out");return}
+    if(record.out){toast("You have already checked out today");return}
+    const now=new Date();record.out=`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;toast(`Checked out at ${record.out}`);
+  }
+  saveAttendance();renderEmployee();table();overview();
+}
+$("#checkInButton").addEventListener("click",()=>recordPunch("in"));
+$("#checkOutButton").addEventListener("click",()=>recordPunch("out"));
 
 function showWorkspace(role,employee){
   currentRole=role;currentEmployee=employee||null;
@@ -106,8 +135,7 @@ $("#loginForm").addEventListener("submit",event=>{
   const email=$("#loginEmail").value.trim().toLowerCase(),password=$("#loginPassword").value;
   if(!password){$("#loginError").textContent="Enter a password to continue.";$("#loginError").classList.remove("hide");return}
   if(email.includes("@admin")){showWorkspace("admin");$("#loginError").classList.add("hide")}
-  else if(email.includes("@employee")){const name=email.split("@")[0].replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()),employee=EMPLOYEES.find(e=>e.email.toLowerCase()===email)||{id:"EMP-NEW",name:name||"Employee",dept:"Employee",email};showWorkspace("employee",employee);$("#loginError").classList.add("hide")}
-    else if(email.includes("@employee")){const name=email.split("@")[0].replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()),employee=EMPLOYEES.find(e=>e.email.toLowerCase()===email)||{id:"EMP-NEW",name:name||"Employee",dept:"Employee",email,status:"Not recorded",in:"",out:"",method:"—"};showWorkspace("employee",employee);$("#loginError").classList.add("hide")}
+  else if(email.includes("@employee")){const localPart=email.split("@")[0],name=localPart.replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()),employee=EMPLOYEES.find(e=>e.email.split("@")[0].toLowerCase()===localPart)||{id:"EMP-NEW",name:name||"Employee",dept:"Employee",email,status:"Not recorded",in:"",out:"",method:"—"};showWorkspace("employee",employee);$("#loginError").classList.add("hide")}
   else{$("#loginError").textContent="Use an email containing @admin or @employee.";$("#loginError").classList.remove("hide")}
 });
 $("#loginEmail").addEventListener("input",()=>$("#loginError").classList.add("hide"));
